@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f6b4f"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><title>FCK-WIFI GESTION</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--tx:#17211d;--mu:#5d6b65;--pr:#0f6b4f;--ko:#c0392b;--bd:#dde4e0}
+@media(prefers-color-scheme:dark){:root{--bg:#121816;--card:#1b2420;--tx:#e8efec;--mu:#9aaaa3;--pr:#3fbf93;--ko:#ff7b6b;--bd:#2c3833}}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--tx);padding:env(safe-area-inset-top) 0 calc(64px + env(safe-area-inset-bottom))}
+header{background:var(--pr);color:#fff;padding:12px 14px;font-weight:bold}main{padding:12px;max-width:720px;margin:auto}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:12px}
+h2{font-size:16px;margin:0 0 8px}h3{font-size:14px;margin:10px 0 4px;color:var(--mu)}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.k{font-size:12px;color:var(--mu)}.v{font-size:18px;font-weight:bold}
+input,select,button,textarea{font:inherit;padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);width:100%;margin:3px 0}
+button{background:var(--pr);color:#fff;border:0;font-weight:bold}button.s{background:var(--card);color:var(--pr);border:1px solid var(--pr)}button.w{width:auto;padding:6px 10px;font-size:12px;margin:0}
+.ko{color:var(--ko);font-weight:bold}.ov{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}td,th{padding:5px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{background:none;color:var(--mu);border-radius:0;margin:0;border:0;font-size:11px;padding:10px 2px}nav button.on{color:var(--pr)}
+.row{display:flex;gap:6px}.row>*{flex:1}.sm{font-size:12px;color:var(--mu)}
+@media print{nav,header,button{display:none}body{background:#fff;color:#000}}
+</style></head><body>
+<header>FCK-WIFI GESTION</header><main id="m"></main>
+<nav id="nv"></nav>
+<script src="core.js"></script>
+<script>
+var K=FCK,S,tab='accueil',fm='',REVS=['MINATA BOUTIQUE','ABDOUL','D.G.','MARIAM'],pend=null;
+var TABS=[['accueil','Accueil'],['saisie','Saisie'],['actions','Actions'],['revendeurs','Revendeurs'],['historique','Historique'],['reglages','Réglages']];
+function db(){return new Promise(function(a,b){var r=indexedDB.open('fck',1);r.onupgradeneeded=function(){r.result.createObjectStore('kv')};r.onsuccess=function(){a(r.result)};r.onerror=b;});}
+function dget(){return db().then(function(d){return new Promise(function(a){var q=d.transaction('kv').objectStore('kv').get('state');q.onsuccess=function(){a(q.result)};});});}
+function save(){return db().then(function(d){return new Promise(function(a){var t=d.transaction('kv','readwrite');t.objectStore('kv').put(S,'state');t.oncomplete=a;});});}
+function $(i){return document.getElementById(i);}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function F(n){return Math.round(n).toLocaleString('fr-FR')+' F';}
+function today(){return new Date().toISOString().slice(0,10);}
+function sel(id,opts,v){return '<select id="'+id+'">'+opts.map(function(o){return '<option value="'+esc(o[0])+'"'+(o[0]===v?' selected':'')+'>'+esc(o[1])+'</option>';}).join('')+'</select>';}
+var RO=REVS.map(function(r){return[r,r];}),FO=K.F.map(function(f){return[f,K.T[f]];});
+function months(){var s={};S.mvts.forEach(function(m){s[m.mois]=1;});return Object.keys(s).sort();}
+function nav(){$('nv').innerHTML=TABS.map(function(t){return '<button class="'+(t[0]===tab?'on':'')+'" onclick="go(\''+t[0]+'\')">'+t[1]+'</button>';}).join('');}
+function go(t){tab=t;render();window.scrollTo(0,0);}
+function add(m){m.id=S.nextId++;S.mvts.push(K.mk(m));}
+function stCard(t){return '<div class="g"><div><div class="k">Distribués</div><div class="v">'+t.dist+'</div></div><div><div class="k">Vendus</div><div class="v">'+t.vend+'</div></div><div><div class="k">Restants</div><div class="v">'+t.rest+'</div></div><div><div class="k">Chiffre d’affaires</div><div class="v">'+F(t.ca)+'</div></div><div><div class="k">Commissions</div><div class="v">'+F(t.comm)+'</div></div><div><div class="k">Net</div><div class="v">'+F(t.net)+'</div></div></div>';}
+function views(){
+ if(S.lock)return '<div class="c"><h2>Code requis</h2><input id="pin" type="password" inputmode="numeric" placeholder="Code"><button onclick="unlock()">Ouvrir</button></div>';
+ var mv=S.mvts,f=function(m){return !fm||m.mois===fm;},h='';
+ if(tab==='accueil'){
+  h+='<div class="c">'+sel('fm',[['','Toute la période']].concat(months().map(function(x){return[x,x];})),fm).replace('<select','<select onchange="fm=this.value;render()"')+'</div>';
+  h+='<div class="c"><h2>Total général</h2>'+stCard(K.stats(mv,f))+'</div>';
+  h+='<div class="c ov"><h2>Par revendeur</h2><table><tr><th>Nom</th><th>Vendus</th><th>CA</th><th>Comm.</th><th>Net</th><th>Rest.</th></tr>'+REVS.map(function(r){var t=K.stats(mv,function(m){return m.rev===r&&f(m);}),t2=K.stats(mv,function(m){return m.rev===r;});return '<tr><td>'+esc(r)+'</td><td>'+t.vend+'</td><td>'+F(t.ca)+'</td><td>'+F(t.comm)+'</td><td>'+F(t.net)+'</td><td>'+t2.rest+'</td></tr>';}).join('')+'</table></div>';
+  h+='<div class="c ov"><h2>Par forfait</h2><table><tr><th>Forfait</th><th>Vendus</th><th>CA</th><th>Comm.</th></tr>'+K.F.map(function(x){var t=K.stats(mv,function(m){return m.f===x&&f(m);});return '<tr><td>'+K.T[x]+'</td><td>'+t.vend+'</td><td>'+F(t.ca)+'</td><td>'+F(t.comm)+'</td></tr>';}).join('')+'</table></div>';
+  h+='<div class="c ov"><h2>Par mois</h2><table><tr><th>Mois</th><th>CA</th><th>Comm.</th><th>Net</th></tr>'+months().map(function(x){var t=K.stats(mv,function(m){return m.mois===x;});return '<tr><td>'+x+'</td><td>'+F(t.ca)+'</td><td>'+F(t.comm)+'</td><td>'+F(t.net)+'</td></tr>';}).join('')+'</table></div>';
+  var neg=[];REVS.forEach(function(r){var s=K.stock(mv,r);K.F.forEach(function(x){if(s[x]<0)neg.push(r+' · '+K.T[x]+' : '+s[x]);});});
+  if(neg.length)h+='<div class="c ko">⚠ Stock négatif<br>'+neg.map(esc).join('<br>')+'</div>';
+  if(!mv.length)h+='<div class="c">Aucune donnée. Importez l’historique dans Réglages.</div>';
+ }
+ if(tab==='saisie'){
+  h+='<div class="c"><h2>Nouvelle opération</h2>'+sel('r',RO)+sel('ty',[['vente','Vente'],['appro','Approvisionnement'],['retour','Retour de tickets']])+sel('f',FO)+'<input id="q" type="number" min="1" placeholder="Quantité"><input id="dt" type="date" value="'+today()+'" onchange="pf()"><div class="row"><input id="pr" type="number" placeholder="Prix unitaire"><input id="tx" type="number" step="0.01" placeholder="Taux (0.10)"></div><input id="nt" placeholder="Note (facultatif)"><button onclick="saveOp()">Enregistrer</button><div class="sm">Prix et taux se remplissent selon la date (grille officielle dès 2026-11-01). Avant cette date, saisissez-les.</div></div>';
+ }
+ if(tab==='actions'){
+  h+='<div class="c"><h2>Comptage</h2>'+sel('cr',RO)+'<input id="cd" type="date" value="'+today()+'">'+K.F.map(function(x){return '<h3>'+K.T[x]+'</h3><div class="row"><input id="v'+x+'" type="number" placeholder="Vendus"><input id="a'+x+'" type="number" placeholder="Ajout (−=retour)"><input id="c'+x+'" type="number" placeholder="Restant compté"></div>';}).join('')+'<button onclick="saveCpt()">Valider le comptage</button><div class="sm">Cases vides = rien saisi (différent de 0). Un restant compté différent du calcul est signalé.</div></div>';
+  h+='<div class="c"><h2>Corriger un stock</h2>'+sel('xr',RO)+sel('xf',FO)+'<input id="xq" type="number" placeholder="Écart (+/−)"><input id="xn" placeholder="Motif"><button onclick="corr()">Enregistrer la correction</button></div>';
+ }
+ if(tab==='revendeurs'){
+  REVS.forEach(function(r){var s=K.stock(mv,r),t=K.stats(mv,function(m){return m.rev===r;});h+='<div class="c"><h2>'+esc(r)+'</h2><div class="g">'+K.F.map(function(x){return '<div><div class="k">Stock '+K.T[x]+'</div><div class="v '+(s[x]<0?'ko':'')+'">'+s[x]+'</div></div>';}).join('')+'</div><h3>Cumul</h3>'+stCard(t)+'</div>';});
+ }
+ if(tab==='historique'){
+  h+='<div class="c row">'+sel('hr',[['','Tous']].concat(RO),window.hr||'').replace('<select','<select onchange="window.hr=this.value;render()"')+sel('hm',[['','Tous les mois']].concat(months().map(function(x){return[x,x];})),window.hm||'').replace('<select','<select onchange="window.hm=this.value;render()"')+'</div>';
+  var ann={};mv.forEach(function(m){if(m.ref)ann[m.ref]=1;});
+  var L=mv.filter(function(m){return(!window.hr||m.rev===window.hr)&&(!window.hm||m.mois===window.hm);}).slice().reverse().slice(0,80);
+  h+=L.map(function(m){return '<div class="c"><b>#'+m.id+' '+m.type+'</b> · '+esc(m.rev)+' · '+K.T[m.f]+' · '+m.date+'<br>Distrib '+m.d+' · Vendus '+m.v+(m.c?' · Corr '+m.c:'')+' · CA '+F(m.ca)+' · Comm '+F(m.comm)+'<div class="sm">'+esc(m.note)+' '+esc(m.src)+'</div>'+(m.type==='annulation'||ann[m.id]?'<span class="sm">'+(ann[m.id]?'annulé':'')+'</span>':'<button class="w s" onclick="annul('+m.id+')">Annuler</button>')+'</div>';}).join('')||'<div class="c">Aucun mouvement.</div>';
+ }
+ if(tab==='reglages'){
+  h+='<div class="c"><h2>Importer l’historique</h2><input type="file" id="fi" accept=".json" onchange="prevImp(this)"><div id="pv"></div></div>';
+  h+='<div class="c"><h2>Sauvegarde</h2><button onclick="bak()">Sauvegarder (fichier)</button><button class="s" onclick="document.getElementById(\'fr\').click()">Restaurer</button><input type="file" id="fr" accept=".json" style="display:none" onchange="rest(this)"></div>';
+  h+='<div class="c"><h2>Exporter</h2><button onclick="csv()">Export Excel (CSV)</button><button class="s" onclick="window.print()">Export PDF (imprimer la page)</button></div>';
+  h+='<div class="c"><h2>Protection</h2><input id="np" type="password" inputmode="numeric" placeholder="Nouveau code (vide = aucun)"><button onclick="setPin()">Enregistrer le code</button></div>';
+  h+='<div class="c"><h2>Grille officielle (dès 2026-11-01)</h2>'+K.F.map(function(x){return K.T[x]+' : '+F(K.TARIF[x][0])+' · '+(K.TARIF[x][1]*100)+' %';}).join('<br>')+'</div>';
+ }
+ return h;
+}
+function render(){nav();$('m').innerHTML=views();if(tab==='saisie')pf();}
+function pf(){var d=$('dt'),f=$('f');if(!d)return;var t=K.tarif(f.value,d.value);$('pr').value=t?t.prix:'';$('tx').value=t?t.taux:'';f.onchange=pf;}
+function saveOp(){
+ var q=+$('q').value,ty=$('ty').value,r=$('r').value,f=$('f').value,d=$('dt').value;
+ if(!(q>0)||!d)return alert('Quantité et date obligatoires.');
+ var o={date:d,mois:d.slice(0,7),rev:r,f:f,type:ty,note:$('nt').value,src:'saisie'};
+ if(ty==='vente'){var p=$('pr').value,x=$('tx').value;if(p===''||x==='')return alert('Prix et taux obligatoires.');o.v=q;o.ca=q*p;o.comm=Math.round(q*p*x);}
+ else o.d=ty==='retour'?-q:q;
+ if(K.stock(S.mvts,r)[f]-(o.v||0)+(o.d||0)<0&&!confirm('Le stock deviendrait négatif. Continuer ?'))return;
+ add(o);save().then(function(){alert('Enregistré.');render();});
+}
+function saveCpt(){
+ var r=$('cr').value,d=$('cd').value,msgs=[],ops=[],s=K.stock(S.mvts,r);
+ K.F.forEach(function(x){
+  var v=$('v'+x).value,a=$('a'+x).value,c=$('c'+x).value,b={date:d,mois:d.slice(0,7),rev:r,f:x,src:'comptage',note:'Comptage '+d};
+  if(a!==''&&+a!==0)ops.push(Object.assign({type:+a>0?'appro':'retour',d:+a},b));
+  if(v!==''&&+v>0){var t=K.tarif(x,d);if(!t){msgs.push('Date avant le 2026-11-01 : saisissez la vente '+K.T[x]+' dans Saisie avec prix et taux.');return;}ops.push(Object.assign({type:'vente',v:+v,ca:+v*t.prix,comm:Math.round(+v*t.prix*t.taux)},b));}
+  var th=s[x]+(a===''?0:+a)-(v===''?0:+v);
+  if(c!==''&&+c!==th)ops.push(Object.assign({type:'correction',c:+c-th,note:'Écart de comptage : calculé '+th+', compté '+c},b)),msgs.push(K.T[x]+' : écart de '+(+c-th)+' (calculé '+th+', compté '+c+').');
+ });
+ if(!ops.length)return alert(msgs.join('\n')||'Rien à enregistrer.');
+ if(!confirm((msgs.length?msgs.join('\n')+'\n\n':'')+ops.length+' mouvement(s) à enregistrer. Valider ?'))return;
+ ops.forEach(add);save().then(function(){alert('Comptage enregistré.');render();});
+}
+function corr(){var q=+$('xq').value,n=$('xn').value;if(!q||!n)return alert('Écart et motif obligatoires.');var d=today();add({date:d,mois:d.slice(0,7),rev:$('xr').value,f:$('xf').value,type:'correction',c:q,note:n,src:'correction'});save().then(function(){alert('Correction enregistrée.');render();});}
+function annul(id){var m=S.mvts.filter(function(x){return x.id===id;})[0];if(!m||!confirm('Annuler le mouvement #'+id+' ? Un mouvement inverse sera ajouté, l’original reste dans l’historique.'))return;var n=K.negate(m,S.nextId++);S.mvts.push(n);save().then(render);}
+function readJ(inp,cb){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{cb(JSON.parse(r.result));}catch(e){alert('Fichier illisible : '+e.message);}};r.readAsText(f);}
+function prevImp(inp){readJ(inp,function(d){
+ if(!d.revendeurs)return alert('Ce fichier n’est pas un historique FCK-WIFI.');
+ var tmp=K.fromImport(d,S.nextId);pend=tmp;
+ var h='<h3>Aperçu avant validation</h3><table><tr><th>Revendeur</th><th>Mouv.</th><th>CA</th><th>Comm.</th></tr>'+d.revendeurs.map(function(r){var t=K.stats(tmp,function(m){return m.rev===r.nom;});return '<tr><td>'+esc(r.nom)+'</td><td>'+tmp.filter(function(m){return m.rev===r.nom;}).length+'</td><td>'+F(t.ca)+'</td><td>'+F(t.comm)+'</td></tr>';}).join('')+'</table><div class="sm">Les cellules vides ne créent aucun mouvement. Les commissions historiques sont conservées telles quelles.</div><button onclick="okImp()">Valider l’import</button>';
+ $('pv').innerHTML=h;});}
+function okImp(){if(!pend)return;if(S.mvts.some(function(m){return m.src&&m.src.indexOf('import')===0;})&&!confirm('Un import existe déjà. Importer à nouveau créera des doublons. Continuer ?'))return;pend.forEach(function(m){S.mvts.push(m);});S.nextId=pend[pend.length-1].id+1;pend=null;save().then(function(){alert('Import terminé.');go('accueil');});}
+function dl(name,txt,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;a.click();}
+function bak(){dl('fck-wifi-sauvegarde-'+today()+'.json',JSON.stringify(S),'application/json');}
+function rest(inp){readJ(inp,function(d){if(!d.mvts)return alert('Sauvegarde invalide.');if(!confirm('Remplacer toutes les données actuelles ?'))return;S=d;save().then(function(){go('accueil');});});}
+function csv(){var L=['id;date;mois;revendeur;forfait;type;distribues;vendus;correction;ca;commission;note'];S.mvts.forEach(function(m){L.push([m.id,m.date,m.mois,m.rev,K.T[m.f],m.type,m.d,m.v,m.c,m.ca,m.comm,String(m.note).replace(/;/g,',')].join(';'));});dl('fck-wifi-mouvements.csv','\ufeff'+L.join('\n'),'text/csv');}
+function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.from(new Uint8Array(b)).map(function(x){return x.toString(16).padStart(2,'0');}).join('');});}
+function setPin(){var p=$('np').value;if(!p){S.pin=null;return save().then(function(){alert('Code supprimé.');});}sha(p).then(function(h){S.pin=h;return save();}).then(function(){alert('Code enregistré.');});}
+function unlock(){sha($('pin').value).then(function(h){if(h===S.pin){S.lock=false;render();}else alert('Code incorrect.');});}
+dget().then(function(s){S=s||{mvts:[],nextId:1,pin:null};S.lock=!!S.pin;render();});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
