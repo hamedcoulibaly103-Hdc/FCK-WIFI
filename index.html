@@ -143,6 +143,8 @@ function views(){
  }
  if(tab==='reglages'){
   h+='<div class="c"><h2>Importer l’historique</h2><input type="file" id="fi" accept=".json" onchange="prevImp(this)"><div id="pv"></div></div>';
+  h+='<div class="c"><h2>Nouvelle base de données</h2><div class="sm">Efface toutes les données actuelles et repart avec le stock de départ des 4 revendeurs (tickets en main). Une sauvegarde est téléchargée avant l’effacement.</div><button style="background:#c0392b" onclick="nouvelleBase()">Repartir de zéro avec le stock de départ</button><div class="sm">Stock de départ : '+REVS.map(function(r){return esc(r)+' '+K.F.map(function(x){return DEP[r][x];}).join('/');}).join(' · ')+' (1j/3j/7j/mensuel)</div></div>';
+  if(S.avant&&S.avant.mvts.length)h+='<div class="c"><h2>Données d’avant la réinitialisation</h2><div class="sm">Copie gardée sur ce téléphone ('+S.avant.mvts.length+' mouvements).</div><button class="s" onclick="dlAvant()">Télécharger cette copie</button></div>';
   h+='<div class="c"><h2>Sauvegarde</h2><button onclick="bak()">Sauvegarder (fichier)</button><button class="s" onclick="document.getElementById(\'fr\').click()">Restaurer</button><input type="file" id="fr" accept=".json" style="display:none" onchange="rest(this)"></div>';
   h+='<div class="c"><h2>Exporter</h2><button onclick="csv()">Export Excel (CSV)</button><button class="s" onclick="window.print()">Export PDF (imprimer la page)</button></div>';
   h+='<div class="c"><h2>Synchronisation (2 téléphones)</h2><div class="sm">'+(S.sync&&S.sync.url?esc(S.sync.msg||'Activée.'):'Non activée.')+'</div><input id="su" placeholder="Adresse de la base (https://…firebasedatabase.app)" value="'+esc(S.sync?S.sync.url:'')+'"><input id="sk" placeholder="Code de synchronisation (identique sur les 2 téléphones)" value="'+esc(S.sync?S.sync.key:'')+'"><div class="row"><button class="s" onclick="genKey()">Générer un code</button><button onclick="saveSync()">Activer</button></div><button class="s" onclick="doSync().then(render)">Synchroniser maintenant</button>'+(S.sync?'<button class="s" style="color:var(--ko);border-color:var(--ko)" onclick="offSync()">Désactiver</button>':'')+'</div>';
@@ -184,6 +186,18 @@ function prevImp(inp){readJ(inp,function(d){
  var h='<h3>Aperçu avant validation</h3><table><tr><th>Revendeur</th><th>Mouv.</th><th>CA</th><th>Comm.</th></tr>'+d.revendeurs.map(function(r){var t=K.stats(tmp,function(m){return m.rev===r.nom;});return '<tr><td>'+esc(r.nom)+'</td><td>'+tmp.filter(function(m){return m.rev===r.nom;}).length+'</td><td>'+F(t.ca)+'</td><td>'+F(t.comm)+'</td></tr>';}).join('')+'</table><div class="sm">Les cellules vides ne créent aucun mouvement. Les commissions historiques sont conservées telles quelles.</div><button onclick="okImp()">Valider l’import</button>';
  $('pv').innerHTML=h;});}
 function okImp(){if(!pend)return;if(S.mvts.some(function(m){return m.src&&m.src.indexOf('import')===0;})&&!confirm('Un import existe déjà. Importer à nouveau créera des doublons. Continuer ?'))return;pend.forEach(function(m){S.mvts.push(m);});S.nextId=pend[pend.length-1].id+1;pend=null;save().then(function(){alert('Import terminé.');go('accueil');});}
+var DEP={'MINATA BOUTIQUE':{J1:33,J3:89,J7:17,M:10},'ABDOUL':{J1:78,J3:58,J7:93,M:10},'D.G.':{J1:35,J3:26,J7:26,M:10},'MARIAM':{J1:31,J3:15,J7:30,M:3}};
+function nouvelleBase(){
+ var sy=S.sync&&S.sync.url;
+ if(!confirm('Cette action EFFACE toutes les données actuelles'+(sy?' (y compris en ligne et sur le téléphone synchronisé)':'')+' et repart avec le stock de départ des 4 revendeurs. Une sauvegarde sera téléchargée d’abord. Continuer ?'))return;
+ if(!confirm('Dernière confirmation : tout sera effacé. Valider ?'))return;
+ bak();var d=today();S.avant={date:Date.now(),mvts:S.mvts};S.mvts=[];
+ REVS.forEach(function(r){K.F.forEach(function(x){add({date:d,mois:d.slice(0,7),rev:r,f:x,type:'ouverture',d:DEP[r][x],note:'Stock de départ',src:'depart'});});});
+ if(sy){S.epoch=Date.now().toString(36)+Math.random().toString(36).slice(2,8);S.resetPending=true;}
+ fm=d.slice(0,7);cur='';cm=fm;
+ save().then(function(){alert('Nouvelle base créée.'+(sy?' La synchronisation va effacer aussi les anciennes données en ligne et sur l’autre téléphone.':''));go('accueil');});
+}
+function dlAvant(){if(S.avant)dl('fck-wifi-avant-reinitialisation.json',JSON.stringify({mvts:S.avant.mvts,nextId:1,pin:null}),'application/json');}
 function dl(name,txt,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;a.click();}
 function bak(){dl('fck-wifi-sauvegarde-'+today()+'.json',JSON.stringify(S),'application/json');}
 function rest(inp){readJ(inp,function(d){if(!d.mvts)return alert('Sauvegarde invalide.');if(!confirm('Remplacer toutes les données actuelles ?'))return;S=d;save().then(function(){go('accueil');});});}
@@ -195,11 +209,17 @@ var syncing=false,syncTm=null;
 function setSy(t,c){var e=$('sy');if(e){e.textContent=t;e.style.color=c||'';}}
 function base(){return S.sync.url.replace(/\/+$/,'')+'/r/'+S.sync.key+'/m.json';}
 function syncSoon(){if(!S||!S.sync||!S.sync.url)return;clearTimeout(syncTm);syncTm=setTimeout(function(){doSync();},1500);}
+function eurl(){return S.sync.url.replace(/\/+$/,'')+'/r/'+S.sync.key+'/e.json';}
+function okr(r){if(!r.ok)throw new Error('réinitialisation refusée ('+r.status+')');return r;}
+function preSync(){
+ if(S.resetPending)return fetch(base(),{method:'DELETE'}).then(okr).then(function(){return fetch(eurl(),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(S.epoch)});}).then(okr).then(function(){S.resetPending=false;});
+ return fetch(eurl()).then(function(r){if(!r.ok)throw new Error('lecture refusée ('+r.status+')');return r.json();}).then(function(re){if(re&&re!==S.epoch){if(S.sync.last){if(S.mvts.length)S.avant={date:Date.now(),mvts:S.mvts};S.mvts=[];}S.epoch=re;}});
+}
 function doSync(){
  if(!S||!S.sync||!S.sync.url||!S.sync.key||syncing)return Promise.resolve();
  if(navigator.onLine===false){setSy('☁ hors ligne');return Promise.resolve();}
  syncing=true;setSy('☁ …');var added=0,sent=0;
- return fetch(base()).then(function(r){if(!r.ok)throw new Error('lecture refusée ('+r.status+')');return r.json();}).then(function(rem){
+ return preSync().then(function(){return fetch(base());}).then(function(r){if(!r.ok)throw new Error('lecture refusée ('+r.status+')');return r.json();}).then(function(rem){
   rem=rem||{};var have={};S.mvts.forEach(function(m){have[String(m.id)]=1;});
   Object.keys(rem).forEach(function(k){var m=rem[k];if(!m)return;if(m.id===undefined)m.id=k;if(have[String(m.id)])return;S.mvts.push(K.mk(m));have[String(m.id)]=1;added++;});
   if(added)S.mvts.sort(function(a,b){return(a.ts||0)-(b.ts||0);});
